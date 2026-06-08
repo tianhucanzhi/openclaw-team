@@ -48,7 +48,12 @@ import {
   tabFromPath,
   type Tab,
 } from "./navigation.ts";
-import { saveSettings, type UiSettings } from "./storage.ts";
+import {
+  loadGatewayDisplayUser,
+  persistGatewayDisplayUser,
+  saveSettings,
+  type UiSettings,
+} from "./storage.ts";
 import { sanitizeGatewayUserDisplayLabel } from "./gateway-user-display.ts";
 import { normalizeOptionalString } from "./string-coerce.ts";
 import { startThemeTransition, type ThemeTransitionContext } from "./theme-transition.ts";
@@ -117,6 +122,7 @@ type SettingsAppHost = SettingsHost &
   };
 
 export function applySettings(host: SettingsHost, next: UiSettings) {
+  const gatewayUrlChanged = next.gatewayUrl !== host.settings.gatewayUrl;
   const normalized = {
     ...next,
     lastActiveSessionKey:
@@ -126,6 +132,14 @@ export function applySettings(host: SettingsHost, next: UiSettings) {
   };
   host.settings = normalized;
   saveSettings(normalized);
+  if (gatewayUrlChanged) {
+    const inMemoryUser = normalizeOptionalString(host.gatewayDisplayUser);
+    if (inMemoryUser) {
+      persistGatewayDisplayUser(normalized.gatewayUrl, inMemoryUser);
+    } else {
+      host.gatewayDisplayUser = loadGatewayDisplayUser(normalized.gatewayUrl);
+    }
+  }
   if (next.theme !== host.theme || next.themeMode !== host.themeMode) {
     host.theme = next.theme;
     host.themeMode = next.themeMode;
@@ -200,6 +214,9 @@ export function applySettingsFromUrl(host: SettingsHost) {
   const displayUserFromUrl = readDisplayUserParam();
   if (displayUserFromUrl) {
     host.gatewayDisplayUser = displayUserFromUrl;
+    const persistScopeUrl =
+      gatewayUrlChanged && nextGatewayUrl ? nextGatewayUrl : host.settings.gatewayUrl;
+    persistGatewayDisplayUser(persistScopeUrl, displayUserFromUrl);
   }
   if (stripDisplayUserParams()) {
     shouldCleanUrl = true;

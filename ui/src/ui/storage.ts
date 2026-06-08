@@ -2,6 +2,7 @@ const SETTINGS_KEY_PREFIX = "openclaw.control.settings.v1:";
 const LEGACY_SETTINGS_KEY = "openclaw.control.settings.v1";
 const LEGACY_TOKEN_SESSION_KEY = "openclaw.control.token.v1";
 const TOKEN_SESSION_KEY_PREFIX = "openclaw.control.token.v1:";
+const DISPLAY_USER_KEY_PREFIX = "openclaw.control.displayUser.v1:";
 const MAX_SCOPED_SESSION_ENTRIES = 10;
 
 function settingsKeyForGateway(gatewayUrl: string): string {
@@ -22,6 +23,7 @@ type PersistedUiSettings = Omit<UiSettings, "token" | "sessionKey" | "lastActive
 
 import { isSupportedLocale } from "../i18n/index.ts";
 import { getSafeLocalStorage, getSafeSessionStorage } from "../local-storage.ts";
+import { sanitizeGatewayUserDisplayLabel } from "./gateway-user-display.ts";
 import { inferBasePathFromPathname, normalizeBasePath } from "./navigation.ts";
 import { normalizeOptionalString } from "./string-coerce.ts";
 import { parseThemeSelection, type ThemeMode, type ThemeName } from "./theme.ts";
@@ -113,6 +115,42 @@ function normalizeGatewayTokenScope(gatewayUrl: string): string {
 
 function tokenSessionKeyForGateway(gatewayUrl: string): string {
   return `${TOKEN_SESSION_KEY_PREFIX}${normalizeGatewayTokenScope(gatewayUrl)}`;
+}
+
+function displayUserKeyForGateway(gatewayUrl: string): string {
+  return `${DISPLAY_USER_KEY_PREFIX}${normalizeGatewayTokenScope(gatewayUrl)}`;
+}
+
+/** Enterprise portal employee label from deep link `#user=`; scoped per gateway URL. */
+export function loadGatewayDisplayUser(gatewayUrl: string): string | null {
+  try {
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return null;
+    }
+    const raw = storage.getItem(displayUserKeyForGateway(gatewayUrl));
+    return sanitizeGatewayUserDisplayLabel(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function persistGatewayDisplayUser(gatewayUrl: string, user: string | null | undefined) {
+  try {
+    const storage = getSafeLocalStorage();
+    if (!storage) {
+      return;
+    }
+    const key = displayUserKeyForGateway(gatewayUrl);
+    const normalized = sanitizeGatewayUserDisplayLabel(user);
+    if (normalized) {
+      storage.setItem(key, normalized);
+      return;
+    }
+    storage.removeItem(key);
+  } catch {
+    // best-effort
+  }
 }
 
 function resolveScopedSessionSelection(
