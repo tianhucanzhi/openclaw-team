@@ -8,8 +8,10 @@ import { t } from "../i18n/index.ts";
 import { refreshChatAvatar } from "./app-chat.ts";
 import { renderUsageTab } from "./app-render-usage-tab.ts";
 import {
+  createAndSwitchChatSession,
   renderChatControls,
   renderChatMobileToggle,
+  renderChatNewSessionButton,
   renderChatSessionSelect,
   renderTab,
   resolveAssistantAttachmentAuthToken,
@@ -847,6 +849,7 @@ export function renderApp(state: AppViewState) {
               <kbd class="topbar-search__kbd">⌘K</kbd>
             </button>
             <div class="topbar-status">
+              ${isChat ? renderChatNewSessionButton(state) : nothing}
               ${isChat ? renderChatMobileToggle(state) : nothing}
               ${renderTopbarThemeModeToggle(state)}
             </div>
@@ -1853,7 +1856,7 @@ export function renderApp(state: AppViewState) {
               onDismissSideResult: () => {
                 state.chatSideResult = null;
               },
-              onNewSession: () => state.handleSendChat("/new", { restoreDraft: true }),
+              onNewSession: () => void createAndSwitchChatSession(state),
               onClearHistory: async () => {
                 if (!state.client || !state.connected) {
                   return;

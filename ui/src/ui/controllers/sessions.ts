@@ -1,5 +1,7 @@
 import { toNumber } from "../format.ts";
 import type { GatewayBrowserClient } from "../gateway.ts";
+import { resolveAgentIdFromSessionKey } from "../session-key.ts";
+import { normalizeOptionalString } from "../string-coerce.ts";
 import type {
   SessionCompactionCheckpoint,
   SessionsCompactionBranchResult,
@@ -320,4 +322,34 @@ export async function restoreSessionFromCheckpoint(
     "sessions.compaction.restore",
     "Restore this session to the selected pre-compaction checkpoint?\n\nThis replaces the current active transcript for the session key.",
   );
+}
+
+type SessionsCreateResult = {
+  key?: string;
+};
+
+/** Create a fresh dashboard session for the current agent (Control UI new-session button). */
+export async function createDashboardSession(
+  state: SessionsState,
+  sourceSessionKey: string,
+): Promise<string | null> {
+  if (!state.client || !state.connected) {
+    return null;
+  }
+  const agentId = resolveAgentIdFromSessionKey(sourceSessionKey);
+  try {
+    const result = await state.client.request<SessionsCreateResult>("sessions.create", {
+      agentId,
+    });
+    const key = normalizeOptionalString(result?.key);
+    if (!key) {
+      state.sessionsError = "Failed to create session";
+      return null;
+    }
+    await loadSessions(state);
+    return key;
+  } catch (err) {
+    state.sessionsError = String(err);
+    return null;
+  }
 }

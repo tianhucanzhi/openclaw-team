@@ -11,7 +11,7 @@ import {
 } from "./chat-model-select-state.ts";
 import { refreshVisibleToolsEffectiveForCurrentSession } from "./controllers/agents.ts";
 import { ChatState, loadChatHistory } from "./controllers/chat.ts";
-import { loadSessions } from "./controllers/sessions.ts";
+import { createDashboardSession, loadSessions } from "./controllers/sessions.ts";
 import { icons } from "./icons.ts";
 import { iconForTab, pathForTab, titleForTab, type Tab } from "./navigation.ts";
 import { parseAgentSessionKey } from "./session-key.ts";
@@ -364,6 +364,8 @@ export function renderChatControls(state: AppViewState) {
       >
         ${renderCronFilterIcon(hiddenCronCount)}
       </button>
+      <span class="chat-controls__separator">|</span>
+      ${renderChatNewSessionButton(state)}
     </div>
   `;
 }
@@ -460,6 +462,7 @@ export function renderChatMobileToggle(state: AppViewState) {
         }}
       >
         <div class="chat-controls">
+          ${renderChatNewSessionButton(state)}
           <label class="field chat-controls__session">
             <select
               .value=${state.sessionKey}
@@ -549,6 +552,31 @@ export function switchChatSession(state: AppViewState, nextSessionKey: string) {
   );
   void loadChatHistory(state as unknown as ChatState);
   void refreshSessionOptions(state);
+}
+
+export async function createAndSwitchChatSession(state: AppViewState) {
+  const nextKey = await createDashboardSession(state, state.sessionKey);
+  if (!nextKey) {
+    if (state.sessionsError) {
+      state.lastError = state.sessionsError;
+    }
+    return;
+  }
+  switchChatSession(state, nextKey);
+}
+
+export function renderChatNewSessionButton(state: AppViewState) {
+  return html`
+    <button
+      class="btn btn--sm btn--icon"
+      ?disabled=${!state.connected}
+      @click=${() => void createAndSwitchChatSession(state)}
+      title="Create new session"
+      aria-label="Create new session"
+    >
+      ${icons.plus}
+    </button>
+  `;
 }
 
 async function refreshSessionOptions(state: AppViewState) {
